@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Absensi GPS - MAS Ainul Amin</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16a34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+/* Sembunyikan ikon default */
+.leaflet-control-attribution a:first-child {
+    display: none !important;
+}
+
+/* Tambahkan bendera Indonesia */
+.leaflet-control-attribution::before {
+    content: "🇮🇩 ";
+    font-size: 14px;
+}
+</style>
+
+</head>
+
+<body id="body" class="bg-gray-100 font-sans transition-colors duration-300">
+
+<!-- ================= LOGIN ================= -->
+<div id="loginPage" class="min-h-screen flex flex-col bg-gray-100">
+<!-- NAVBAR LOGIN -->
+<!-- NAVBAR LOGIN -->
+<nav class="bg-white shadow-md px-6 py-3">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+
+        <!-- KIRI: LOGO + JUDUL -->
+        <div class="flex items-center gap-3">
+
+            <img src="assets/logo.png"
+                 alt="Logo Kemenag"
+                 class="w-12 h-12 object-contain">
+
+            <div>
+                <h1 class="text-lg font-semibold leading-none">
+                    Sistem Absensi
+                </h1>
+                <p class="text-xs text-gray-500">
+                    MAS Ainul Amin Tebing Tinggi
+                </p>
+            </div>
+
+        </div>
+
+        <!-- KANAN: MENU -->
+        <div class="flex items-center gap-8 text-gray-600 font-medium">
+            <a href="#" class="hover:text-green-600 transition">Beranda</a>
+            <a href="#" class="hover:text-green-600 transition">Tentang</a>
+            <a href="#" class="text-green-600 border-b-2 border-green-600 pb-1">
+                Login
+            </a>
+        </div>
+
+    </div>
+</nav>
+
+<!-- CONTENT -->
+<div class="flex flex-1 items-center justify-center px-4">
+
+    <div class="bg-white shadow-xl rounded-2xl w-full max-w-md p-8">
+
+        <h2 class="text-2xl font-semibold text-center mb-2">
+            Sistem Absensi GPS
+        </h2>
+
+        <p class="text-center text-sm text-gray-500 mb-6">
+            MAS Ainul Amin Tebing Tinggi
+        </p>
+
+        <!-- Username -->
+        <div class="mb-4 relative">
+            <i class="fa fa-user absolute left-3 top-3 text-gray-400"></i>
+            <input id="username"
+                class="w-full border rounded-lg pl-10 pr-4 py-2 focus:ring-2 focus:ring-green-500 outline-none"
+                placeholder="Username">
+        </div>
+
+        <!-- Password -->
+        <div class="mb-4 relative">
+            <i class="fa fa-lock absolute left-3 top-3 text-gray-400"></i>
+            <input type="password" id="password"
+                class="w-full border rounded-lg pl-10 pr-4 py-2 focus:ring-2 focus:ring-green-500 outline-none"
+                placeholder="Password">
+        </div>
+
+        <button onclick="login()"
+            class="w-full bg-gradient-to-r from-green-500 to-green-600 hover:opacity-90 text-white py-2 rounded-lg font-semibold shadow-md">
+        LOGIN
+        </button>
+
+        <p id="loginError" class="text-red-500 text-sm mt-3 hidden text-center">
+            Username atau Password salah
+        </p>
+
+        <p class="text-xs text-center text-gray-400 mt-6">
+            Sistem absensi berbasis web dengan validasi GPS
+        </p>
+
+    </div>
+
+</div>
+</div>
+
+<!-- ================= DASHBOARD ================= -->
+<div id="dashboard" class="hidden min-h-screen flex flex-col md:flex-row">
+
+<!-- Sidebar -->
+<div id="sidebar" 
+class="fixed md:static z-40 top-0 left-0 h-full md:h-auto w-64 bg-white shadow-xl p-6 
+transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+
+<h2 class="font-bold text-lg mb-6">Menu</h2>
+<div id="menu"></div>
+</div>
+
+<!-- Content -->
+<div class="flex-1 flex flex-col">
+
+<header id="headerBar" 
+class="flex justify-between items-center px-4 md:px-6 py-4 shadow bg-white">
+
+<div class="flex items-center gap-3">
+<button onclick="toggleSidebar()" 
+class="md:hidden bg-gray-200 px-3 py-1 rounded">
+☰
+</button>
+<h1 id="judul" class="font-semibold text-lg"></h1>
+</div>
+
+<div class="flex items-center gap-3 md:gap-4 text-sm md:text-base">
+<button id="darkToggle" onclick="toggleDark()" 
+class="hidden bg-gray-800 text-white px-3 py-1 rounded">
+Dark
+</button>
+<div id="clock"></div>
+<div id="userBadge" 
+class="px-3 py-1 rounded-full text-xs md:text-sm font-semibold bg-gray-200">
+</div>
+</div>
+
+</header>
+
+<main class="p-6 overflow-y-auto">
+
+<!-- ================= GURU ================= -->
+<section id="guruPage" class="hidden">
+
+<div class="grid md:grid-cols-2 gap-6">
+<div class="bg-white p-5 rounded-2xl shadow">
+<h3 class="font-semibold mb-3">Absensi GPS</h3>
+<div id="map" class="h-56 rounded-xl"></div>
+<p class="mt-3 text-sm">
+Latitude : <span id="lat">-</span><br>
+Longitude : <span id="lng">-</span>
+</p>
+<div class="mt-3 flex gap-3">
+<button onclick="absenMasuk()" class="bg-green-600 text-white px-4 py-2 rounded-xl">Masuk</button>
+<button onclick="absenKeluar()" class="bg-blue-600 text-white px-4 py-2 rounded-xl">Keluar</button>
+</div>
+</div>
+
+<div class="bg-white p-5 rounded-xl shadow">
+<div class="flex gap-3 mb-4">
+</div>
+<h3 class="font-semibold mb-3">Statistik Kehadiran</h3>
+<div class="w-full flex justify-center">
+  <div class="w-80 h-56">
+    <canvas id="chartGuru"></canvas>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="bg-white p-5 rounded-2xl shadow mt-6">
+<h3 class="font-semibold mb-3">Rekap Absensi</h3>
+<div class="overflow-x-auto">
+<table class="min-w-[600px] w-full text-sm border">
+<thead class="bg-gray-200">
+<tr>
+<th class="border p-2">No</th>
+<th class="border p-2">Tanggal</th>
+<th class="border p-2">Masuk</th>
+<th class="border p-2">Keluar</th>
+<th class="border p-2">Status</th>
+</tr>
+</thead>
+<tbody id="rekapGuru"></tbody>
+</table>
+</div>
+
+</section>
+
+<!-- ================= ADMIN ================= -->
+<section id="adminPage" class="hidden">
+
+<div class="bg-white p-5 rounded-xl shadow">
+
+<div class="flex gap-3 mb-4">
+<button onclick="exportPDF()" 
+class="bg-red-600 text-white px-4 py-2 rounded-xl shadow hover:bg-red-700">
+Export PDF
+</button>
+
+<button onclick="exportExcel()" 
+class="bg-green-600 text-white px-4 py-2 rounded-xl shadow hover:bg-green-700">
+Export Excel
+</button>
+</div>
+
+<h3 class="font-semibold mb-3">Statistik Kehadiran</h3>
+<div class="w-full flex justify-center">
+  <div class="w-96 h-64">
+    <canvas id="chartAdmin"></canvas>
+  </div>
+</div>
+</div>
+
+<div class="bg-white p-5 rounded-2xl shadow mt-6">
+<h3 class="font-semibold mb-3">Rekap Absensi</h3>
+
+<table class="w-full text-sm border">
+<thead class="bg-gray-200">
+<tr>
+<th class="border p-2">No</th>
+<th class="border p-2">Nama</th>
+<th class="border p-2">Tanggal</th>
+<th class="border p-2">Masuk</th>
+<th class="border p-2">Keluar</th>
+<th class="border p-2">Status</th>
+<th class="border p-2">Aksi</th>
+</tr>
+</thead>
+<tbody id="rekapAdmin"></tbody>
+</table>
+
+</div>
+
+</section>
+
+</main>
+</div>
+</div>
+
+<script>
+
+/* ================= USER DATA ================= */
+const users = [
+{username:"erlitasari",password:"12345",role:"guru",nama:"Erlitasari, S.Pd."},
+{username:"imarisiah",password:"12345",role:"guru",nama:"Imarisiah, S.Pd"},
+{username:"khairunnisa",password:"12345",role:"guru",nama:"Khairun Nisa"},
+{username:"mnorabdirahman",password:"12345",role:"guru",nama:"M. Nor Abdi Rahman, S.H"},
+{username:"msaderi",password:"12345",role:"guru",nama:"M.Saderi"},
+{username:"maghfirah",password:"12345",role:"guru",nama:"Maghfirah Humaira, S.Pd."},
+{username:"muliadi",password:"12345",role:"guru",nama:"Muliadi"},
+{username:"mutiara",password:"12345",role:"guru",nama:"Mutiara"},
+{username:"neova",password:"12345",role:"guru",nama:"Neova Aulia Salsabila"},
+{username:"rahma",password:"12345",role:"guru",nama:"Rahma"},
+{username:"sitihajar",password:"12345",role:"guru",nama:"Siti Hajar"},
+{username:"sitijubaidah",password:"12345",role:"guru",nama:"Siti Jubaidah, S.Pd."},
+{username:"supriantu",password:"12345",role:"guru",nama:"Supriantu"},
+{username:"suryadi",password:"12345",role:"guru",nama:"Suryadi"},
+{username:"admin",password:"12345",role:"admin",nama:"Administrator"},
+{username:"operator",password:"12345",role:"operator",nama:"Operator"}
+];
+
+let data = JSON.parse(localStorage.getItem("absensiData")) || [];
+function simpanData(){
+localStorage.setItem("absensiData",JSON.stringify(data));
+}
+
+let role="",currentUser="";
+let chartGuruObj=null;
+let chartAdminObj=null;
+let mapInstance=null;
+
+/* ================= AUTO LOGIN ================= */
+window.addEventListener("load",()=>{
+let savedUser = JSON.parse(localStorage.getItem("currentLogin"));
+if(savedUser){
+role = savedUser.role;
+currentUser = savedUser.nama;
+loginPage.classList.add("hidden");
+dashboard.classList.remove("hidden");
+userBadge.innerText = savedUser.nama;
+
+if(role==="admin"||role==="operator"){
+darkToggle.classList.remove("hidden");
+}
+
+loadMenu();
+startClock();
+if(role==="guru") initMap();
+}
+});
+
+/* ================= LOGIN ================= */
+function login(){
+let u=username.value.toLowerCase();
+let p=password.value;
+
+let found=users.find(x=>x.username===u && x.password===p);
+if(!found){
+loginError.classList.remove("hidden");
+return;
+}
+
+role=found.role;
+currentUser=found.nama;
+localStorage.setItem("currentLogin", JSON.stringify(found));
+
+loginPage.classList.add("hidden");
+dashboard.classList.remove("hidden");
+userBadge.innerText=found.nama;
+
+if(role==="admin"||role==="operator"){
+darkToggle.classList.remove("hidden");
+}
+
+loadMenu();
+startClock();
+if(role==="guru") initMap();
+}
+
+/* ================= LOGOUT ================= */
+function logout(){
+localStorage.removeItem("currentLogin");
+location.reload();
+}
+
+/* ================= MENU ================= */
+function loadMenu(){
+if(role==="guru"){
+menu.innerHTML=`
+<button onclick="showGuru()" class="w-full px-4 py-2 bg-gray-100 mb-2">Dashboard</button>
+<button onclick="logout()" class="w-full px-4 py-2 bg-gray-200">Logout</button>`;
+showGuru();
+}else{
+menu.innerHTML=`
+<button onclick="showAdmin()" class="w-full px-4 py-2 bg-gray-100 mb-2">Dashboard</button>
+<button onclick="logout()" class="w-full px-4 py-2 bg-gray-200">Logout</button>`;
+showAdmin();
+}
+}
+
+/* ================= DARK MODE ================= */
+let dark=false;
+function toggleDark(){
+dark=!dark;
+body.classList.toggle("bg-gray-900");
+body.classList.toggle("text-white");
+sidebar.classList.toggle("bg-gray-800");
+headerBar.classList.toggle("bg-gray-800");
+darkToggle.innerText=dark?"Light":"Dark";
+}
+
+/* ================= GURU ================= */
+function showGuru(){
+judul.innerText="Dashboard Guru";
+guruPage.classList.remove("hidden");
+adminPage.classList.add("hidden");
+renderGuru();
+}
+
+function renderGuru(){
+let myData=data.filter(d=>d.nama===currentUser);
+rekapGuru.innerHTML="";
+
+myData.forEach((d,i)=>{
+rekapGuru.innerHTML+=`
+<tr>
+<td class="border p-2">${i+1}</td>
+<td class="border p-2">${d.tanggal}</td>
+<td class="border p-2">${d.masuk}</td>
+<td class="border p-2">${d.keluar||"-"}</td>
+<td class="border p-2">${d.status}</td>
+</tr>`;
+});
+
+if(chartGuruObj) chartGuruObj.destroy();
+
+chartGuruObj = new Chart(document.getElementById("chartGuru"),{
+type:"doughnut",
+data:{
+labels:["Total Hadir"],
+datasets:[{
+data:[myData.length],
+backgroundColor:["#16a34a"]
+}]
+},
+options:{
+responsive:true,
+maintainAspectRatio:false
+}
+});
+}
+
+/* ===== ABSEN ===== */
+function absenMasuk(){
+let today=new Date().toISOString().split("T")[0];
+
+if(data.find(d=>d.nama===currentUser && d.tanggal===today)){
+alert("Sudah absen hari ini");
+return;
+}
+
+data.push({
+nama:currentUser,
+tanggal:today,
+masuk:new Date().toLocaleTimeString(),
+keluar:"",
+status:"Hadir"
+});
+
+simpanData();
+renderGuru();
+}
+
+function absenKeluar(){
+let today=new Date().toISOString().split("T")[0];
+let item=data.find(d=>d.nama===currentUser && d.tanggal===today);
+
+if(item){
+item.keluar=new Date().toLocaleTimeString();
+simpanData();
+renderGuru();
+}
+}
+
+/* ===== MAP ===== */
+function initMap(){
+
+if(mapInstance){
+mapInstance.remove();
+}
+
+mapInstance = L.map('map').setView([-2.4077,115.5291],17);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
+.addTo(mapInstance);
+
+navigator.geolocation.getCurrentPosition(pos=>{
+lat.innerText = pos.coords.latitude;
+lng.innerText = pos.coords.longitude;
+});
+}
+
+/* ================= ADMIN ================= */
+function showAdmin(){
+judul.innerText="Dashboard "+role.toUpperCase();
+adminPage.classList.remove("hidden");
+guruPage.classList.add("hidden");
+renderAdmin();
+}
+
+function renderAdmin(){
+
+rekapAdmin.innerHTML="";
+
+let totalHadir=0;
+let totalPulang=0;
+let belumPulang=0;
+
+data.forEach((d,i)=>{
+
+if(d.status==="Hadir") totalHadir++;
+if(d.keluar) totalPulang++;
+if(!d.keluar) belumPulang++;
+
+rekapAdmin.innerHTML+=`
+<tr>
+<td class="border p-2">${i+1}</td>
+<td class="border p-2">${d.nama}</td>
+<td class="border p-2">${d.tanggal}</td>
+<td class="border p-2">${d.masuk}</td>
+<td class="border p-2">${d.keluar||"-"}</td>
+<td class="border p-2">${d.status}</td>
+<td class="border p-2">
+${role==="admin" ? `
+<button onclick="editData(${i})" class="bg-yellow-400 px-2 py-1 rounded">Edit</button>
+<button onclick="hapusData(${i})" class="bg-red-500 text-white px-2 py-1 rounded">Hapus</button>
+` : "View Only"}
+</td>
+</tr>`;
+});
+
+if(chartAdminObj) chartAdminObj.destroy();
+
+chartAdminObj = new Chart(document.getElementById("chartAdmin"),{
+type:"doughnut",
+data:{
+labels:["Total Hadir","Sudah Pulang","Belum Pulang"],
+datasets:[{
+data:[totalHadir,totalPulang,belumPulang],
+backgroundColor:["#16a34a","#2563eb","#f59e0b"]
+}]
+},
+options:{
+responsive:true,
+maintainAspectRatio:false
+}
+});
+}
+
+function hapusData(i){
+if(confirm("Hapus data ini?")){
+data.splice(i,1);
+simpanData();
+renderAdmin();
+}
+}
+
+function editData(i){
+let jamBaru = prompt("Edit Jam Masuk:", data[i].masuk);
+if(jamBaru){
+data[i].masuk = jamBaru;
+simpanData();
+renderAdmin();
+}
+}
+
+/* ================= CLOCK ================= */
+function startClock(){
+setInterval(()=>{
+clock.innerText=new Date().toLocaleTimeString();
+},1000);
+};
+
+/* ================= EXPORT EXCEL ================= */
+function exportExcel(){
+let ws = XLSX.utils.json_to_sheet(data);
+let wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, ws, "Absensi");
+XLSX.writeFile(wb, "Laporan_Absensi_MAS_Ainul_Amin.xlsx");
+}
+
+/* ================= EXPORT PDF RESMI ================= */
+function exportPDF(){
+
+const { jsPDF } = window.jspdf;
+let doc = new jsPDF();
+
+let tanggalCetak = new Date().toLocaleDateString("id-ID");
+let nomorSurat = "001/ABS/MAS-AA/" + new Date().getFullYear();
+
+/* ====== KOP SURAT ====== */
+doc.setFontSize(14);
+doc.setFont("helvetica","bold");
+doc.text("YAYASAN AINUL AMIN",105,15,null,null,"center");
+doc.text("MADRASAH ALIYAH MAS AINUL AMIN",105,22,null,null,"center");
+doc.setFontSize(10);
+doc.setFont("helvetica","normal");
+doc.text("Jl. Rambung Raya, Desa Tebing Tinggi, Kecamatan Tebing Tinggi, Kabupaten Balangan, Kalimantan Selatan",105,28,null,null,"center");
+
+doc.line(14,32,196,32);
+
+doc.setFontSize(12);
+doc.setFont("helvetica","bold");
+doc.text("LAPORAN REKAP ABSENSI GURU",105,40,null,null,"center");
+
+doc.setFont("helvetica","normal");
+doc.setFontSize(10);
+doc.text("Nomor : "+nomorSurat,14,48);
+
+/* ====== TABEL ====== */
+let rows = data.map((d,i)=>[
+i+1,
+d.nama,
+d.tanggal,
+d.masuk,
+d.keluar || "-",
+d.status
+]);
+
+doc.autoTable({
+startY:55,
+head:[["No","Nama","Tanggal","Masuk","Keluar","Status"]],
+body:rows
+});
+
+/* ====== TTD ====== */
+let yPos = doc.lastAutoTable.finalY + 20;
+
+doc.text("Tebing Tinggi, "+tanggalCetak,140,yPos);
+doc.text("Kepala Madrasah,",140,yPos+7);
+
+doc.text("Edy Junaidi S.Sos",140,yPos+25);
+doc.text("NIP.197201122014111001 ",140,yPos+32);
+
+doc.save("Laporan_Absensi_MAS_Ainul_Amin.pdf");
+}
+
+function toggleSidebar(){
+sidebar.classList.toggle("-translate-x-full")
+};
+</script>
+</div>
+</div>
+</body>
+</html>
